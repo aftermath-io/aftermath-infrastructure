@@ -13,11 +13,16 @@ echo "🔗 Creating symlinks"
 echo "🐳 Building PHP runtime"
 docker compose build portal
 
-echo "📦 Installing Portal dependencies"
+echo "📦 Setting up Portal laravel"
 docker compose run --rm portal composer install
+docker compose run --rm portal npm install
+docker compose run --rm portal cp .env.example .env
+docker compose run --rm portal php artisan key:generate
 
-echo "📦 Installing Ingestion dependencies"
+echo "📦 Setting up Ingestion laravel"
 docker compose run --rm ingestion composer install
+docker compose run --rm ingestion cp .env.example .env
+docker compose run --rm ingestion php artisan key:generate
 
 echo "🚀 Starting infrastructure"
 docker compose up -d
@@ -33,3 +38,5 @@ echo "✅ Aftermath development environment ready"
 echo ""
 echo "Portal:    http://localhost:8080"
 echo "Ingestion: http://localhost:8081"
+echo ""
+echo "Run make npm run dev to start the portal frontend watcher while developing."

@@ -38,3 +38,6 @@ topic:
 		--topic aftermath-events \
 		--partitions 3 \
 		--replication-factor 1
+
+npm:
+	docker compose exec portal npm $(filter-out $@,$(MAKECMDGOALS))
