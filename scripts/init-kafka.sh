@@ -1,6 +1,6 @@
 #!/bin/bash
 
-docker exec aftermath-kafka \
+docker compose exec kafka \
   /opt/kafka/bin/kafka-topics.sh \
   --create \
   --if-not-exists \

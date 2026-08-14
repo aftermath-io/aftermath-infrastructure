@@ -1,37 +1,143 @@
+name: aftermath
+
+x-php-service: &php-service
+  build:
+    context: ./portal/vendor/laravel/sail/runtimes/8.3
+    dockerfile: Dockerfile
+    args:
+      WWWGROUP: "${WWWGROUP:-20}"
+      PHP_EXTENSIONS: "rdkafka"
+  image: aftermath/php83
+  networks:
+    - aftermath
+
 services:
+  portal:
+    <<: *php-service
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "${PORTAL_PORT:-8080}:80"
+      - "${PORTAL_VITE_PORT:-5173}:5173"
+    environment:
+      WWWUSER: "${WWWUSER:-501}"
+      LARAVEL_SAIL: 1
+      XDEBUG_MODE: "${SAIL_XDEBUG_MODE:-off}"
+    volumes:
+      - ./portal:/var/www/html
+    networks:
+      - aftermath
+    depends_on:
+      mysql:
+        condition: service_healthy
+      kafka:
+        condition: service_started
+
+  consumer:
+    <<: *php-service
+    command: php artisan kafka:consume
+    restart: unless-stopped
+    environment:
+      WWWUSER: "${WWWUSER:-501}"
+      LARAVEL_SAIL: 1
+      KAFKA_BROKERS: kafka:29092
+    volumes:
+      - ./portal:/var/www/html
+    networks:
+      - aftermath
+    depends_on:
+      mysql:
+        condition: service_healthy
+      kafka:
+        condition: service_started
+
+  ingestion:
+    <<: *php-service
+    ports:
+      - "${INGESTION_PORT:-8081}:80"
+    environment:
+      WWWUSER: "${WWWUSER:-501}"
+      LARAVEL_SAIL: 1
+      KAFKA_BROKERS: kafka:29092
+      KAFKA_TOPIC_EVENTS: aftermath-events
+    volumes:
+      - ./ingestion:/var/www/html
+    networks:
+      - aftermath
+    depends_on:
+      kafka:
+        condition: service_started
+
+  mysql:
+    image: mysql:8.4
+    ports:
+      - "${FORWARD_DB_PORT:-33060}:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: "${DB_PASSWORD:-password}"
+      MYSQL_DATABASE: "${DB_DATABASE:-aftermath}"
+      MYSQL_USER: "${DB_USERNAME:-sail}"
+      MYSQL_PASSWORD: "${DB_PASSWORD:-password}"
+    volumes:
+      - aftermath-mysql:/var/lib/mysql
+      - ./scripts/access.sql:/docker-entrypoint-initdb.d/access.sql
+    networks:
+      - aftermath
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "mysqladmin",
+          "ping",
+          "-p${DB_PASSWORD:-password}"
+        ]
+      retries: 5
+      timeout: 5s
+
   kafka:
     image: apache/kafka:4.3.1
-    container_name: aftermath-kafka
+    hostname: kafka
 
     ports:
-      - "9092:9092"
+      - "${KAFKA_PORT:-9092}:9092"
 
     environment:
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: broker,controller
 
       KAFKA_LISTENERS: >
-        PLAINTEXT://:9092,
+        INTERNAL://:29092,
+        EXTERNAL://:9092,
         CONTROLLER://:9093
 
       KAFKA_ADVERTISED_LISTENERS: >
-        PLAINTEXT://localhost:9092
+        INTERNAL://kafka:29092,
+        EXTERNAL://localhost:9092
 
       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: >
-        PLAINTEXT:PLAINTEXT,
+        INTERNAL:PLAINTEXT,
+        EXTERNAL:PLAINTEXT,
         CONTROLLER:PLAINTEXT
 
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
       KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
 
       KAFKA_CONTROLLER_QUORUM_VOTERS: >
-        1@localhost:9093
+        1@kafka:9093
 
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
 
     volumes:
-      - kafka-data:/var/lib/kafka/data
+      - aftermath-kafka:/var/lib/kafka/data
+
+    networks:
+      - aftermath
 
 volumes:
-  kafka-data:
+  aftermath-mysql:
+  aftermath-kafka:
+
+networks:
+  aftermath:
+    driver: bridge
