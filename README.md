@@ -18,6 +18,17 @@ Changes to application code should be committed in the respective linked
 repository. This repository owns Docker Compose, setup scripts, local network
 configuration, and service shortcuts.
 
+## Developing the applications
+
+Open the application repositories directly when developing application code:
+
+- [Portal](https://github.com/Dakoni4400/aftermath) (`../aftermath`)
+- [Ingestion API](https://github.com/Dakoni4400/aftermath-ingestion-api) (`../aftermath-ingestion-api`)
+
+The `portal` and `ingestion` paths in this repository are convenience symlinks
+for Docker Compose. Keep Compose, bootstrap, and shared local-infrastructure
+changes here; make application changes in the corresponding repository.
+
 ## Prerequisites
 
 - Docker Desktop with Docker Compose
@@ -88,6 +99,44 @@ Then open `http://example.aftermath.test:8080/login`. The local provisioning
 command creates `admin@example.aftermath.test` with password `password`; do not
 use those credentials outside local development.
 
+## Testing event ingestion
+
+Seed the portal and tenant databases to create a tenant and a project:
+
+```bash
+make artisan migrate:fresh
+make artisan tenants:migrate-fresh
+make artisan db:seed
+```
+
+Retrieve the seeded project's DSN. It contains the tenant ID and project ID,
+separated by a colon:
+
+```bash
+make artisan tinker --execute='tenancy()->initialize(\App\Models\Tenant::first()); echo \App\Models\Tenant\Project::value("dsn");'
+```
+
+Send an event to the [ingestion API endpoint](http://localhost:8081/api/ingest/{dsn}),
+replacing `<dsn>` with that value:
+
+```bash
+curl --request POST "http://localhost:8081/api/ingest/<dsn>" \
+  --header "Content-Type: application/json" \
+  --data '{
+    "event_id": "11111111-1111-4111-8111-111111111111",
+    "type": "exception",
+    "timestamp": "2026-08-16T09:00:00Z",
+    "environment": "local",
+    "payload": {
+      "message": "Test exception"
+    }
+  }'
+```
+
+The ingestion API publishes the event to Kafka, and the portal consumer stores
+the event in the project tenant's database. Start the stack and consumer first
+with `make up` if they are not already running.
+
 ## Everyday commands
 
 Run commands from this repository.
@@ -107,6 +156,9 @@ make ingestion
 
 # Initialize the Kafka topic if needed
 make topic
+
+# npm
+make npm run dev
 ```
 
 Use Compose directly for commands that take arguments:
