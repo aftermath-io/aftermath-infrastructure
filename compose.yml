@@ -23,6 +23,10 @@ services:
       WWWUSER: "${WWWUSER:-501}"
       LARAVEL_SAIL: 1
       XDEBUG_MODE: "${SAIL_XDEBUG_MODE:-off}"
+      REDIS_CLIENT: phpredis
+      REDIS_HOST: redis
+      REDIS_PASSWORD: null
+      REDIS_PORT: 6379
     volumes:
       - ./portal:/var/www/html
     networks:
@@ -41,6 +45,10 @@ services:
       WWWUSER: "${WWWUSER:-501}"
       LARAVEL_SAIL: 1
       KAFKA_BROKERS: kafka:29092
+      REDIS_CLIENT: phpredis
+      REDIS_HOST: redis
+      REDIS_PASSWORD: null
+      REDIS_PORT: 6379
     volumes:
       - ./portal:/var/www/html
     networks:
@@ -131,6 +139,11 @@ services:
     volumes:
       - aftermath-kafka:/var/lib/kafka/data
 
+    networks:
+      - aftermath
+
+  redis:
+    image: redis:7-alpine
     networks:
       - aftermath
 
