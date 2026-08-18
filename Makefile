@@ -11,6 +11,11 @@ rebuild:
 	docker compose build --no-cache
 	docker compose up -d
 
+restart:
+	docker compose down
+	docker compose build
+	docker compose up -d
+
 logs:
 	docker compose logs -f
 
@@ -41,3 +46,6 @@ topic:
 
 npm:
 	docker compose exec portal npm $(filter-out $@,$(MAKECMDGOALS))
+
+optimize:
+	docker compose exec portal php artisan optimize
