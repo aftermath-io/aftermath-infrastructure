@@ -25,8 +25,11 @@ portal:
 ingestion:
 	docker compose exec ingestion bash
 
-consumer-logs:
-	docker compose logs -f consumer
+event-consumer-logs:
+	docker compose logs -f event_consumer
+
+trace-consumer-logs:
+	docker compose logs -f trace_consumer
 
 artisan:
 	docker compose exec portal php artisan $(filter-out $@,$(MAKECMDGOALS))
