@@ -88,7 +88,7 @@ resource portal 'Microsoft.App/containerApps@2025-01-01' = {
       activeRevisionsMode: 'Single'
       ingress: {
         external: true
-        targetPort: 8080
+        targetPort: 80
         transport: 'auto'
         allowInsecure: false
       }
@@ -130,7 +130,7 @@ resource ingestion 'Microsoft.App/containerApps@2025-01-01' = {
       activeRevisionsMode: 'Single'
       ingress: {
         external: true
-        targetPort: 8080
+        targetPort: 80
         transport: 'auto'
         allowInsecure: false
       }

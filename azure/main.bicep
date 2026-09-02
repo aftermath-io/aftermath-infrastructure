@@ -14,6 +14,7 @@ param mysqlAdminUser string = 'aftermathadmin'
 param mysqlDatabase string = 'aftermath'
 param portalImageTag string = 'bootstrap'
 param ingestionImageTag string = 'bootstrap'
+param deployApps bool = false
 
 var suffix = uniqueString(subscription().subscriptionId, resourceGroup().id)
 var acrName = '${prefix}${environment}${take(suffix, 6)}'
@@ -76,7 +77,7 @@ module redis './modules/redis.bicep' = {
   }
 }
 
-module apps './modules/apps.bicep' = {
+module apps './modules/apps.bicep' = if (deployApps) {
   name: 'apps'
   params: {
     location: location
@@ -107,8 +108,8 @@ module apps './modules/apps.bicep' = {
   }
 }
 
-output portalFqdn string = apps.outputs.portalFqdn
-output ingestionFqdn string = apps.outputs.ingestionFqdn
+output portalFqdn string = deployApps ? apps!.outputs.portalFqdn : ''
+output ingestionFqdn string = deployApps ? apps!.outputs.ingestionFqdn : ''
 output registryServer string = registry.outputs.loginServer
 output mysqlHost string = mysql.outputs.fqdn
 output redisHost string = redis.outputs.host

@@ -17,4 +17,5 @@ var credentials = registry.listCredentials()
 
 output loginServer string = registry.properties.loginServer
 output username string = credentials.username
+@secure()
 output password string = credentials.passwords[0].value

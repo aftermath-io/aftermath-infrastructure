@@ -48,4 +48,5 @@ resource authRule 'Microsoft.EventHub/namespaces/authorizationRules@2024-01-01' 
 }
 
 output namespaceName string = namespace.name
+@secure()
 output connectionString string = authRule.listKeys().primaryConnectionString

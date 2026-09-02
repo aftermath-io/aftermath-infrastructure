@@ -14,4 +14,5 @@ resource workspace 'Microsoft.OperationalInsights/workspaces@2023-09-01' = {
 }
 
 output customerId string = workspace.properties.customerId
+@secure()
 output sharedKey string = workspace.listKeys().primarySharedKey

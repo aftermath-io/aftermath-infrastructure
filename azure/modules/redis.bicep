@@ -11,7 +11,6 @@ resource redis 'Microsoft.Cache/redisEnterprise@2025-04-01' = {
     encryption: {}
     highAvailability: 'Disabled'
     minimumTlsVersion: '1.2'
-    publicNetworkAccess: 'Enabled'
   }
 }
 
@@ -30,4 +29,5 @@ resource database 'Microsoft.Cache/redisEnterprise/databases@2025-04-01' = {
 
 output host string = redis.properties.hostName
 output port int = database.properties.port
+@secure()
 output primaryKey string = database.listKeys().primaryKey

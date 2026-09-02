@@ -16,7 +16,6 @@ resource server 'Microsoft.DBforMySQL/flexibleServers@2024-12-30' = {
     administratorLogin: administratorLogin
     administratorLoginPassword: administratorPassword
     version: '8.4'
-    availabilityZone: '1'
     backup: {
       backupRetentionDays: 7
       geoRedundantBackup: 'Disabled'

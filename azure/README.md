@@ -1,6 +1,14 @@
 # Aftermath Azure Bicep (MVP)
 
-This stays intentionally simple: public Azure endpoints, ACR admin credentials, and Container App secrets. The only bootstrap mechanism is a `deployApps` switch so the first deployment does not require images that do not exist yet.
+This stays intentionally simple: public Azure endpoints, ACR admin credentials,
+and Container App secrets. `deployApps` defaults to `false`, so the initial
+deployment creates the shared infrastructure without requiring application
+images. Set it to `true` only after the `portal` and `ingestion` images exist
+in ACR.
+
+For a complete no-local-CLI procedure for configuring already provisioned
+services through Azure Portal, see [Azure Portal deployment and operation in
+the root README](../README.md#azure-portal-deployment-and-operation).
 
 ## Resources
 

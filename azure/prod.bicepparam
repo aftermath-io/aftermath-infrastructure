@@ -14,3 +14,4 @@ param mysqlDatabase = 'aftermath'
 // Initial tags only. Your application pipelines replace these later.
 param portalImageTag = 'bootstrap'
 param ingestionImageTag = 'bootstrap'
+param deployApps = false
