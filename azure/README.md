@@ -102,23 +102,33 @@ ACR_NAME=$(az acr list \
 
 ## 2. Build and push the first images
 
-From the application repositories, build and push one image for Portal and one for Ingestion.
+From the infrastructure repository root, build and push one image for Portal
+and one for Ingestion. The paths below are the `portal` and `ingestion` links
+created by `scripts/init-links.sh`.
 
-Example with ACR Build:
+This subscription does not permit ACR Tasks, so build locally and push directly
+to the registry. Ensure Docker Desktop is running, then authenticate and get
+the registry login server:
 
 ```bash
-az acr build \
-  --registry "$ACR_NAME" \
-  --image portal:bootstrap \
-  /path/to/aftermath-portal
+ACR_LOGIN_SERVER=$(az acr show \
+  --name "$ACR_NAME" \
+  --resource-group rg-aftermath-prod \
+  --query loginServer \
+  --output tsv)
 
-az acr build \
-  --registry "$ACR_NAME" \
-  --image ingestion:bootstrap \
-  /path/to/aftermath-ingestion-api
+az acr login --name "$ACR_NAME"
+
+docker build --tag "$ACR_LOGIN_SERVER/portal:bootstrap" ./portal
+docker push "$ACR_LOGIN_SERVER/portal:bootstrap"
+
+docker build --tag "$ACR_LOGIN_SERVER/ingestion:bootstrap" ./ingestion
+docker push "$ACR_LOGIN_SERVER/ingestion:bootstrap"
 ```
 
-You can use your normal GitHub Actions pipelines instead. The only requirement is that both image tags exist before enabling the apps.
+You can use normal GitHub Actions pipelines instead; they must build on the
+runner and push to ACR rather than submit an ACR Task. The only requirement is
+that both image tags exist before enabling the apps.
 
 ## 3. Second deployment: applications
 
