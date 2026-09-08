@@ -1,0 +1,19 @@
+{
+  "APP_NAME": "Aftermath",
+  "APP_LOCALE": "en",
+  "APP_FALLBACK_LOCALE": "en",
+  "APP_FAKER_LOCALE": "en_US",
+  "APP_MAINTENANCE_DRIVER": "file",
+  "BCRYPT_ROUNDS": "12",
+  "BROADCAST_CONNECTION": "log",
+  "CACHE_STORE": "file",
+  "FILESYSTEM_DISK": "local",
+  "LOG_CHANNEL": "stderr",
+  "LOG_DEPRECATIONS_CHANNEL": "null",
+  "LOG_LEVEL": "info",
+  "QUEUE_CONNECTION": "database",
+  "SESSION_DRIVER": "database",
+  "SESSION_ENCRYPT": "false",
+  "SESSION_LIFETIME": "120",
+  "SESSION_PATH": "/"
+}

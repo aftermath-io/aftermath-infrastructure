@@ -50,7 +50,7 @@ var ingestionApplicationSecrets = [
   }
 ]
 
-var commonSecrets = concat([
+var infrastructureSecrets = [
   {
     name: 'registry-password'
     value: registryPassword
@@ -71,7 +71,10 @@ var commonSecrets = concat([
     name: 'kafka-password'
     value: kafkaConnectionString
   }
-], portalApplicationSecrets, ingestionApplicationSecrets)
+]
+
+var portalContainerSecrets = concat(infrastructureSecrets, portalApplicationSecrets)
+var ingestionContainerSecrets = concat(infrastructureSecrets, ingestionApplicationSecrets)
 
 var commonEnv = [
   { name: 'APP_ENV', value: 'production' }
@@ -163,7 +166,7 @@ resource portal 'Microsoft.App/containerApps@2025-01-01' = {
           passwordSecretRef: 'registry-password'
         }
       ]
-      secrets: commonSecrets
+      secrets: portalContainerSecrets
     }
     template: {
       containers: [
@@ -205,7 +208,7 @@ resource ingestion 'Microsoft.App/containerApps@2025-01-01' = {
           passwordSecretRef: 'registry-password'
         }
       ]
-      secrets: commonSecrets
+      secrets: ingestionContainerSecrets
     }
     template: {
       containers: [
@@ -241,7 +244,7 @@ resource eventConsumer 'Microsoft.App/containerApps@2025-01-01' = {
           passwordSecretRef: 'registry-password'
         }
       ]
-      secrets: commonSecrets
+      secrets: portalContainerSecrets
     }
     template: {
       containers: [
@@ -279,7 +282,7 @@ resource traceConsumer 'Microsoft.App/containerApps@2025-01-01' = {
           passwordSecretRef: 'registry-password'
         }
       ]
-      secrets: commonSecrets
+      secrets: portalContainerSecrets
     }
     template: {
       containers: [
@@ -323,7 +326,7 @@ resource migrationJob 'Microsoft.App/jobs@2025-01-01' = {
           passwordSecretRef: 'registry-password'
         }
       ]
-      secrets: commonSecrets
+      secrets: portalContainerSecrets
     }
     template: {
       containers: [
@@ -363,7 +366,7 @@ resource tenantMigrationJob 'Microsoft.App/jobs@2025-01-01' = {
           passwordSecretRef: 'registry-password'
         }
       ]
-      secrets: commonSecrets
+      secrets: portalContainerSecrets
     }
     template: {
       containers: [

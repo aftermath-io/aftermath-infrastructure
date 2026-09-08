@@ -48,7 +48,7 @@ az deployment group create \
   --resource-group rg-aftermath-prod \
   --template-file main.bicep \
   --parameters prod.bicepparam \
-  --parameters mysqlAdminPassword="$MYSQL_ADMIN_PASSWORD"
+               mysqlAdminPassword="$MYSQL_ADMIN_PASSWORD"
 ```
 
 This succeeds without any portal or ingestion image in ACR.
@@ -69,7 +69,7 @@ az deployment group create \
   --resource-group rg-aftermath-prod \
   --template-file main.bicep \
   --parameters prod.bicepparam \
-  --parameters mysqlAdminPassword="$MYSQL_ADMIN_PASSWORD" \
+               mysqlAdminPassword="$MYSQL_ADMIN_PASSWORD" \
                mysqlLocation=swedencentral \
                redisLocation=swedencentral
 ```
@@ -146,7 +146,7 @@ az deployment group create \
   --name aftermath-apps \
   --template-file main.bicep \
   --parameters prod.bicepparam \
-  --parameters mysqlAdminPassword="$MYSQL_ADMIN_PASSWORD" \
+               mysqlAdminPassword="$MYSQL_ADMIN_PASSWORD" \
                appKey="$APP_KEY" \
                deployApps=true \
                portalImageTag=bootstrap \
@@ -164,20 +164,52 @@ That creates:
 
 Portal, event consumer, trace consumer, and migration job all use the same `portal` image.
 
-## Application environment variables
+## Application configuration
 
-The Bicep parameters are the desired state for Laravel configuration. Provide
-application-specific non-secret variables through `portalEnvironment` and
-`ingestionEnvironment`; provide sensitive values through the secure
-`portalSecrets` and `ingestionSecrets` parameters. A deployment applies Portal
-values to the web app, both consumers, and both migration jobs, and applies
-Ingestion values to the ingestion app. This keeps every revision synchronized
-when infrastructure or images are redeployed.
+The Bicep parameters are the complete desired state for Laravel configuration.
+Use one JSON object per application and category:
+
+| File | Commit? | Purpose |
+| --- | --- | --- |
+| `azure/config/prod/portal.environment.json` | Yes | Portal non-secret settings, also used by Portal consumers and migration jobs |
+| `azure/config/prod/ingestion.environment.json` | Yes | Ingestion non-secret settings |
+| `azure/config/prod/portal.secrets.json` | No | Portal secrets; copy its committed `.example` file first |
+| `azure/config/prod/ingestion.secrets.json` | No | Ingestion secrets; copy its committed `.example` file first |
+
+To add a normal environment variable, add its name and value to the appropriate
+tracked `*.environment.json` file. `prod.bicepparam` loads both maps
+automatically, so no Bicep change is needed. The initial maps contain the
+stable, non-secret defaults from each linked application's `.env`, with
+production-safe logging. For example:
+
+```json
+{
+  "LOG_CHANNEL": "stderr",
+  "MAIL_MAILER": "ses"
+}
+```
 
 The environment maps must not contain names already managed by the template:
 `APP_ENV`, `APP_DEBUG`, `APP_KEY`, `APP_URL`, `CENTRAL_DOMAINS`,
-`DB_*`, `REDIS_*`, or `KAFKA_*`. Put only application-specific Laravel
-settings in them, for example:
+`DB_*`, `REDIS_*`, or `KAFKA_*`.
+
+To add a secret, create ignored local maps from the examples and add its name
+and value to the relevant file:
+
+```bash
+cp azure/config/prod/portal.secrets.json.example \
+   azure/config/prod/portal.secrets.json
+cp azure/config/prod/ingestion.secrets.json.example \
+   azure/config/prod/ingestion.secrets.json
+```
+
+These files are ignored by Git. The template stores secrets as Container App
+secrets and supplies each only to its matching workload: Portal secrets go to
+Portal, its consumers, and migration jobs; Ingestion secrets go only to
+Ingestion. Keep the local files in the deployment host's protected secret
+store, or generate their JSON content from CI/CD secrets before deployment.
+
+Deploy the complete maps each time:
 
 ```bash
 az deployment group create \
@@ -185,22 +217,19 @@ az deployment group create \
   --name aftermath-apps \
   --template-file main.bicep \
   --parameters prod.bicepparam \
-  --parameters mysqlAdminPassword="$MYSQL_ADMIN_PASSWORD" \
+               mysqlAdminPassword="$MYSQL_ADMIN_PASSWORD" \
                appKey="$APP_KEY" \
                deployApps=true \
                portalImageTag="$PORTAL_IMAGE_TAG" \
                ingestionImageTag="$INGESTION_IMAGE_TAG" \
-               portalEnvironment='{"LOG_CHANNEL":"stderr"}' \
-               portalSecrets='{"SENTRY_LARAVEL_DSN":"https://..."}' \
-               ingestionEnvironment='{"LOG_CHANNEL":"stderr"}' \
-               ingestionSecrets='{"SENTRY_LARAVEL_DSN":"https://..."}'
+               portalSecrets=@azure/config/prod/portal.secrets.json \
+               ingestionSecrets=@azure/config/prod/ingestion.secrets.json
 ```
 
-Keep the maps in CI/CD secret variables or a secure parameter source and supply
-the complete desired map on every deployment. Removing a map entry removes that
-application setting at the next deployment; changing an entry creates updated
-Container Apps revisions. Do not place secret values in `prod.bicepparam` or
-commit them to this repository.
+Removing an entry from a map removes that application setting or secret at the
+next deployment; changing an entry creates updated Container Apps revisions.
+Do not place secret values in `prod.bicepparam` or commit them to this
+repository.
 
 ## 4. Run migrations
 

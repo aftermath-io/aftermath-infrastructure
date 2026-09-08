@@ -19,6 +19,6 @@ param mysqlDatabase = 'aftermath'
 param portalImageTag = 'bootstrap'
 param ingestionImageTag = 'bootstrap'
 param deployApps = false
-// Add non-secret application variables here or through CI/CD parameters.
-param portalEnvironment = {}
-param ingestionEnvironment = {}
+// Add non-secret application variables to the matching tracked JSON map.
+param portalEnvironment = loadJsonContent('./config/prod/portal.environment.json')
+param ingestionEnvironment = loadJsonContent('./config/prod/ingestion.environment.json')
