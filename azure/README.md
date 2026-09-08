@@ -19,6 +19,7 @@ the root README](../README.md#azure-portal-deployment-and-operation).
 - Event Consumer Container App
 - Trace Consumer Container App
 - Manual migration Container Apps Job
+- Manual tenant-migration Container Apps Job
 - Azure Database for MySQL Flexible Server 8.4
 - Azure Managed Redis
 - Azure Event Hubs with Kafka endpoint
@@ -31,7 +32,7 @@ Create the resource group:
 ```bash
 az group create \
   --name rg-aftermath-prod \
-  --location westeurope
+  --location germanywestcentral
 ```
 
 Set the MySQL password locally:
@@ -51,6 +52,32 @@ az deployment group create \
 ```
 
 This succeeds without any portal or ingestion image in ACR.
+
+### Regional capacity
+
+The production parameters place Container Apps, Event Hubs, and observability
+in `germanywestcentral`. Azure has not made MySQL Flexible Server or Azure
+Managed Redis capacity available for this subscription in that region, so
+`mysqlLocation` and `redisLocation` are set to `swedencentral`. The services
+communicate through their public TLS endpoints, so this split is supported.
+
+Both service-location parameters default to `location`, and can be overridden
+without moving the rest of the stack:
+
+```bash
+az deployment group create \
+  --resource-group rg-aftermath-prod \
+  --template-file main.bicep \
+  --parameters prod.bicepparam \
+  --parameters mysqlAdminPassword="$MYSQL_ADMIN_PASSWORD" \
+               mysqlLocation=swedencentral \
+               redisLocation=swedencentral
+```
+
+If Azure returns a capacity error in the future, select another region that
+supports both services for this subscription and pass it for the affected
+parameter. Existing MySQL and Redis resources cannot be moved between regions;
+changing either location applies when creating a replacement resource.
 
 Get the generated ACR name:
 
@@ -123,18 +150,67 @@ That creates:
 - `aftermath-prod-event-consumer`
 - `aftermath-prod-trace-consumer`
 - `aftermath-prod-migrate`
+- `aftermath-prod-tenants-migrate`
 
 Portal, event consumer, trace consumer, and migration job all use the same `portal` image.
 
+## Application environment variables
+
+The Bicep parameters are the desired state for Laravel configuration. Provide
+application-specific non-secret variables through `portalEnvironment` and
+`ingestionEnvironment`; provide sensitive values through the secure
+`portalSecrets` and `ingestionSecrets` parameters. A deployment applies Portal
+values to the web app, both consumers, and both migration jobs, and applies
+Ingestion values to the ingestion app. This keeps every revision synchronized
+when infrastructure or images are redeployed.
+
+The environment maps must not contain names already managed by the template:
+`APP_ENV`, `APP_DEBUG`, `APP_KEY`, `APP_URL`, `CENTRAL_DOMAINS`,
+`DB_*`, `REDIS_*`, or `KAFKA_*`. Put only application-specific Laravel
+settings in them, for example:
+
+```bash
+az deployment group create \
+  --resource-group rg-aftermath-prod \
+  --name aftermath-apps \
+  --template-file main.bicep \
+  --parameters prod.bicepparam \
+  --parameters mysqlAdminPassword="$MYSQL_ADMIN_PASSWORD" \
+               appKey="$APP_KEY" \
+               deployApps=true \
+               portalImageTag="$PORTAL_IMAGE_TAG" \
+               ingestionImageTag="$INGESTION_IMAGE_TAG" \
+               portalEnvironment='{"LOG_CHANNEL":"stderr"}' \
+               portalSecrets='{"SENTRY_LARAVEL_DSN":"https://..."}' \
+               ingestionEnvironment='{"LOG_CHANNEL":"stderr"}' \
+               ingestionSecrets='{"SENTRY_LARAVEL_DSN":"https://..."}'
+```
+
+Keep the maps in CI/CD secret variables or a secure parameter source and supply
+the complete desired map on every deployment. Removing a map entry removes that
+application setting at the next deployment; changing an entry creates updated
+Container Apps revisions. Do not place secret values in `prod.bicepparam` or
+commit them to this repository.
+
 ## 4. Run migrations
 
-After the app deployment:
+After a Portal deployment that contains migrations, run the central migration
+job first, followed by the tenant migration job:
 
 ```bash
 az containerapp job start \
   --name aftermath-prod-migrate \
   --resource-group rg-aftermath-prod
+
+az containerapp job start \
+  --name aftermath-prod-tenants-migrate \
+  --resource-group rg-aftermath-prod
 ```
+
+`tenants:migrate` applies migrations from `database/migrations/tenant` to
+every existing tenant database. The Portal receives its generated Container
+App hostname as `CENTRAL_DOMAINS` by default; provide `portalCentralDomain` at
+deployment time when a custom central domain is used.
 
 ## Normal CI/CD afterwards
 
@@ -143,7 +219,8 @@ For later releases you do not need the bootstrap flow again. The application pip
 1. Build `portal:<git-sha>` or `ingestion:<git-sha>`.
 2. Push it to ACR.
 3. Run `az deployment group create` with `deployApps=true` and the new image tag(s), or simply update the affected Container App image.
-4. Run the migration job when the portal image changes.
+4. Run the central and tenant migration jobs, in that order, when the Portal
+   image changes.
 
 ## MVP hardening deliberately postponed
 

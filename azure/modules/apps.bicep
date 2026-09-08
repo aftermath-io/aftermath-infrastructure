@@ -10,6 +10,13 @@ param registryPassword string
 
 param portalImage string
 param ingestionImage string
+param portalCentralDomain string
+param portalEnvironment object
+@secure()
+param portalSecrets object
+param ingestionEnvironment object
+@secure()
+param ingestionSecrets object
 
 @secure()
 param appKey string
@@ -29,7 +36,21 @@ param kafkaBrokers string
 @secure()
 param kafkaConnectionString string
 
-var commonSecrets = [
+var portalApplicationSecrets = [
+  for secret in items(portalSecrets): {
+    name: 'portal-${replace(toLower(secret.key), '_', '-')}'
+    value: string(secret.value)
+  }
+]
+
+var ingestionApplicationSecrets = [
+  for secret in items(ingestionSecrets): {
+    name: 'ingestion-${replace(toLower(secret.key), '_', '-')}'
+    value: string(secret.value)
+  }
+]
+
+var commonSecrets = concat([
   {
     name: 'registry-password'
     value: registryPassword
@@ -50,7 +71,7 @@ var commonSecrets = [
     name: 'kafka-password'
     value: kafkaConnectionString
   }
-]
+], portalApplicationSecrets, ingestionApplicationSecrets)
 
 var commonEnv = [
   { name: 'APP_ENV', value: 'production' }
@@ -75,6 +96,49 @@ var commonEnv = [
   { name: 'KAFKA_SASL_USERNAME', value: '$ConnectionString' }
   { name: 'KAFKA_SASL_PASSWORD', secretRef: 'kafka-password' }
 ]
+
+var portalApplicationEnv = [
+  for setting in items(portalEnvironment): {
+    name: setting.key
+    value: string(setting.value)
+  }
+]
+
+var portalApplicationSecretEnv = [
+  for secret in items(portalSecrets): {
+    name: secret.key
+    secretRef: 'portal-${replace(toLower(secret.key), '_', '-')}'
+  }
+]
+
+var ingestionApplicationEnv = [
+  for setting in items(ingestionEnvironment): {
+    name: setting.key
+    value: string(setting.value)
+  }
+]
+
+var ingestionApplicationSecretEnv = [
+  for secret in items(ingestionSecrets): {
+    name: secret.key
+    secretRef: 'ingestion-${replace(toLower(secret.key), '_', '-')}'
+  }
+]
+
+var portalEnv = concat(commonEnv, portalApplicationEnv, portalApplicationSecretEnv, [
+  { name: 'APP_URL', value: 'https://${portalCentralDomain}' }
+  { name: 'CENTRAL_DOMAINS', value: portalCentralDomain }
+])
+
+var ingestionEnv = concat(
+  commonEnv,
+  ingestionApplicationEnv,
+  ingestionApplicationSecretEnv,
+  [
+    { name: 'KAFKA_TOPIC_EVENTS', value: 'aftermath-events' }
+    { name: 'KAFKA_TOPIC_TRACES', value: 'aftermath-traces' }
+  ]
+)
 
 resource portal 'Microsoft.App/containerApps@2025-01-01' = {
   name: '${prefix}-${environment}-portal'
@@ -106,7 +170,7 @@ resource portal 'Microsoft.App/containerApps@2025-01-01' = {
         {
           name: 'portal'
           image: portalImage
-          env: commonEnv
+          env: portalEnv
           resources: {
             cpu: json('0.5')
             memory: '1Gi'
@@ -148,10 +212,7 @@ resource ingestion 'Microsoft.App/containerApps@2025-01-01' = {
         {
           name: 'ingestion'
           image: ingestionImage
-          env: concat(commonEnv, [
-            { name: 'KAFKA_TOPIC_EVENTS', value: 'aftermath-events' }
-            { name: 'KAFKA_TOPIC_TRACES', value: 'aftermath-traces' }
-          ])
+          env: ingestionEnv
           resources: {
             cpu: json('0.5')
             memory: '1Gi'
@@ -189,7 +250,7 @@ resource eventConsumer 'Microsoft.App/containerApps@2025-01-01' = {
           image: portalImage
           command: [ 'php' ]
           args: [ 'artisan', 'kafka:consume-events' ]
-          env: commonEnv
+          env: portalEnv
           resources: {
             cpu: json('0.5')
             memory: '1Gi'
@@ -227,7 +288,7 @@ resource traceConsumer 'Microsoft.App/containerApps@2025-01-01' = {
           image: portalImage
           command: [ 'php' ]
           args: [ 'artisan', 'kafka:consume-traces' ]
-          env: commonEnv
+          env: portalEnv
           resources: {
             cpu: json('0.5')
             memory: '1Gi'
@@ -271,7 +332,47 @@ resource migrationJob 'Microsoft.App/jobs@2025-01-01' = {
           image: portalImage
           command: [ 'php' ]
           args: [ 'artisan', 'migrate', '--force' ]
-          env: commonEnv
+          env: portalEnv
+          resources: {
+            cpu: json('0.5')
+            memory: '1Gi'
+          }
+        }
+      ]
+    }
+  }
+}
+
+resource tenantMigrationJob 'Microsoft.App/jobs@2025-01-01' = {
+  name: '${prefix}-${environment}-tenants-migrate'
+  location: location
+  properties: {
+    environmentId: containerEnvironmentId
+    configuration: {
+      triggerType: 'Manual'
+      replicaTimeout: 1800
+      replicaRetryLimit: 1
+      manualTriggerConfig: {
+        parallelism: 1
+        replicaCompletionCount: 1
+      }
+      registries: [
+        {
+          server: registryServer
+          username: registryUsername
+          passwordSecretRef: 'registry-password'
+        }
+      ]
+      secrets: commonSecrets
+    }
+    template: {
+      containers: [
+        {
+          name: 'tenants-migrate'
+          image: portalImage
+          command: [ 'php' ]
+          args: [ 'artisan', 'tenants:migrate' ]
+          env: portalEnv
           resources: {
             cpu: json('0.5')
             memory: '1Gi'

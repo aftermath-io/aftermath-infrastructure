@@ -16,13 +16,11 @@ docker compose build portal
 echo "📦 Setting up Portal laravel"
 docker compose run --rm portal composer install
 docker compose run --rm portal npm install
-docker compose run --rm portal cp .env.example .env
-docker compose run --rm portal php artisan key:generate
+docker compose run --rm portal sh -c '[ -f .env ] || { cp .env.example .env && php artisan key:generate; }'
 
 echo "📦 Setting up Ingestion laravel"
 docker compose run --rm ingestion composer install
-docker compose run --rm ingestion cp .env.example .env
-docker compose run --rm ingestion php artisan key:generate
+docker compose run --rm ingestion sh -c '[ -f .env ] || { cp .env.example .env && php artisan key:generate; }'
 
 echo "🚀 Starting infrastructure"
 docker compose up -d

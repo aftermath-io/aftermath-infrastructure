@@ -1,6 +1,10 @@
 using './main.bicep'
 
-param location = 'westeurope'
+param location = 'germanywestcentral'
+// Stateful services use Sweden Central because this subscription cannot
+// provision MySQL or Managed Redis capacity in Germany West Central.
+param mysqlLocation = 'swedencentral'
+param redisLocation = 'swedencentral'
 param environment = 'prod'
 param prefix = 'aftermath'
 
@@ -15,3 +19,6 @@ param mysqlDatabase = 'aftermath'
 param portalImageTag = 'bootstrap'
 param ingestionImageTag = 'bootstrap'
 param deployApps = false
+// Add non-secret application variables here or through CI/CD parameters.
+param portalEnvironment = {}
+param ingestionEnvironment = {}

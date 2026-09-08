@@ -1,6 +1,10 @@
 targetScope = 'resourceGroup'
 
 param location string = resourceGroup().location
+@description('Region for Azure Database for MySQL. Defaults to the primary deployment region.')
+param mysqlLocation string = location
+@description('Region for Azure Managed Redis. Defaults to the primary deployment region.')
+param redisLocation string = location
 param environment string = 'prod'
 param prefix string = 'aftermath'
 
@@ -15,12 +19,22 @@ param mysqlDatabase string = 'aftermath'
 param portalImageTag string = 'bootstrap'
 param ingestionImageTag string = 'bootstrap'
 param deployApps bool = false
+param portalCentralDomain string = ''
+param portalEnvironment object = {}
+@secure()
+param portalSecrets object = {}
+param ingestionEnvironment object = {}
+@secure()
+param ingestionSecrets object = {}
 
 var suffix = uniqueString(subscription().subscriptionId, resourceGroup().id)
 var acrName = '${prefix}${environment}${take(suffix, 6)}'
 var mysqlName = '${prefix}-${environment}-${take(suffix, 8)}'
 var eventHubNamespaceName = '${prefix}-${environment}-${take(suffix, 8)}'
 var redisName = '${prefix}-${environment}-${take(suffix, 8)}'
+var resolvedPortalCentralDomain = empty(portalCentralDomain)
+  ? '${prefix}-${environment}-portal.${containerEnvironment.outputs.defaultDomain}'
+  : portalCentralDomain
 
 module observability './modules/observability.bicep' = {
   name: 'observability'
@@ -53,7 +67,7 @@ module containerEnvironment './modules/container-environment.bicep' = {
 module mysql './modules/mysql.bicep' = {
   name: 'mysql'
   params: {
-    location: location
+    location: mysqlLocation
     serverName: mysqlName
     administratorLogin: mysqlAdminUser
     administratorPassword: mysqlAdminPassword
@@ -72,7 +86,7 @@ module eventHubs './modules/event-hubs.bicep' = {
 module redis './modules/redis.bicep' = {
   name: 'redis'
   params: {
-    location: location
+    location: redisLocation
     redisName: redisName
   }
 }
@@ -91,6 +105,11 @@ module apps './modules/apps.bicep' = if (deployApps) {
 
     portalImage: '${registry.outputs.loginServer}/portal:${portalImageTag}'
     ingestionImage: '${registry.outputs.loginServer}/ingestion:${ingestionImageTag}'
+    portalCentralDomain: resolvedPortalCentralDomain
+    portalEnvironment: portalEnvironment
+    portalSecrets: portalSecrets
+    ingestionEnvironment: ingestionEnvironment
+    ingestionSecrets: ingestionSecrets
 
     appKey: appKey
 
