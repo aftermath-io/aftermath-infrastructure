@@ -275,6 +275,27 @@ prevents an Ingestion release from changing the Portal image, or vice versa.
 The Portal workflow also updates its two consumers and both migration jobs,
 which use the Portal image.
 
+This repository's `Deploy infrastructure` workflow deploys changes to
+`azure/` when they reach `main`, and can also be run manually. It applies only
+the shared resources (`deployApps=false`); application images and Container
+App revisions remain exclusively owned by the two application workflows.
+Configure its `production` GitHub environment with these repository variables
+and secrets:
+
+| Type | Name | Value |
+| --- | --- | --- |
+| Variable | `AZURE_CLIENT_ID` | Client ID of the deployment identity |
+| Variable | `AZURE_TENANT_ID` | Azure tenant ID |
+| Variable | `AZURE_SUBSCRIPTION_ID` | Azure subscription ID |
+| Variable | `AZURE_RESOURCE_GROUP` | `rg-aftermath-prod` (optional; this is the workflow default) |
+| Secret | `AZURE_APP_KEY` | Production Laravel `APP_KEY` |
+| Secret | `AZURE_MYSQL_ADMIN_PASSWORD` | MySQL administrator password |
+
+Use an Azure federated identity credential scoped to this repository's
+`production` environment and grant the identity **Contributor** on
+`rg-aftermath-prod`. Environment protection rules can require review before
+the workflow applies infrastructure changes.
+
 For both `Dakoni4400/aftermath` and `Dakoni4400/aftermath-ingestion-api`,
 configure these **repository variables**:
 

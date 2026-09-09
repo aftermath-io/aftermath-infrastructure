@@ -1,0 +1,59 @@
+name: Deploy infrastructure
+
+on:
+  # push:
+  #   branches:
+  #     - main
+  #   paths:
+  #   - azure/**
+  #   - .github/workflows/deploy-infrastructure.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: production-infrastructure
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy production infrastructure
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP || 'rg-aftermath-prod' }}
+      APP_KEY: ${{ secrets.AZURE_APP_KEY }}
+      MYSQL_ADMIN_PASSWORD: ${{ secrets.AZURE_MYSQL_ADMIN_PASSWORD }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Sign in to Azure
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Validate Bicep template
+        run: |
+          az deployment group validate \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --template-file azure/main.bicep \
+            --parameters azure/prod.bicepparam \
+                         appKey="$APP_KEY" \
+                         mysqlAdminPassword="$MYSQL_ADMIN_PASSWORD" \
+                         deployApps=false
+
+      - name: Deploy infrastructure
+        run: |
+          az deployment group create \
+            --name "aftermath-infrastructure-${GITHUB_RUN_ID}" \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --template-file azure/main.bicep \
+            --parameters azure/prod.bicepparam \
+                         appKey="$APP_KEY" \
+                         mysqlAdminPassword="$MYSQL_ADMIN_PASSWORD" \
+                         deployApps=false
