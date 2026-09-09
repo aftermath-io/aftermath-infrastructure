@@ -189,6 +189,13 @@ production-safe logging. For example:
 }
 ```
 
+`portal.environment.json` also contains the `LEGAL_*` fields used by the
+public Impressum and Datenschutzerklärung. Replace the empty values with the
+operator's actual legal name, service address, contact details, and, where
+applicable, registration and VAT details before deploying Portal publicly.
+These values are intentionally non-secret because they are published on the
+legal pages.
+
 The environment maps must not contain names already managed by the template:
 `APP_ENV`, `APP_DEBUG`, `APP_KEY`, `APP_URL`, `CENTRAL_DOMAINS`,
 `DB_*`, `REDIS_*`, or `KAFKA_*`. Production sets `APP_URL` to
