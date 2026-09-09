@@ -250,9 +250,11 @@ or paste any secret into a screenshot, a ticket, or a repository file.
 
 Aftermath is domain-based multi-tenant: the Portal's central host must be
 listed in `CENTRAL_DOMAINS`; every tenant host must resolve to the Portal
-Container App and must not be included in that setting. The Bicep deployment
-sets this automatically to the generated Portal hostname unless
-`portalCentralDomain` is supplied for a custom central domain.
+Container App and must not be included in that setting. Production configures
+`app.getaftermath.dev` as the Portal central host and
+`ingest.getaftermath.dev` as the Ingestion host. The Bicep deployment uses
+generated Container App hostnames for other environments unless
+`portalCentralDomain` and `ingestionDomain` are supplied.
 
 ### 1. Collect the existing-service values
 
@@ -294,8 +296,8 @@ environment variables for them.
 | `APP_ENV` | `production` |
 | `APP_DEBUG` | `false` |
 | `APP_KEY` | Secret: the generated Laravel key |
-| `APP_URL` | `https://<central-portal-hostname>` |
-| `CENTRAL_DOMAINS` | `<central-portal-hostname>`; comma-separate values only when multiple central hosts are intentional |
+| `APP_URL` | Portal: `https://app.getaftermath.dev`; Ingestion: `https://ingest.getaftermath.dev` |
+| `CENTRAL_DOMAINS` | Portal only: `app.getaftermath.dev`; comma-separate values only when multiple central hosts are intentional |
 | `DB_CONNECTION` | `mysql` |
 | `DB_HOST` | MySQL FQDN |
 | `DB_PORT` | `3306` |
@@ -325,10 +327,12 @@ app as instructed by the Portal. Do not add tenant hostnames to
 `CENTRAL_DOMAINS`: the tenancy middleware uses their `Host` header to identify
 the tenant and connect to that tenant's database.
 
-If the central Portal is served from a custom domain, bind that domain to the
-Portal app too, set `APP_URL` to its HTTPS URL, and set `CENTRAL_DOMAINS` to
-that hostname. The generated `*.azurecontainerapps.io` hostname remains the
-central hostname when no custom central domain is configured.
+Bind `app.getaftermath.dev` to the Portal app and
+`ingest.getaftermath.dev` to the Ingestion app. Portal uses
+`app.getaftermath.dev` for both `APP_URL` and `CENTRAL_DOMAINS`; do not include
+`ingest.getaftermath.dev` or tenant domains in `CENTRAL_DOMAINS`. The generated
+`*.azurecontainerapps.io` hostnames are used when no custom domains are
+configured.
 
 ### 3. Create the consumers and migration jobs
 

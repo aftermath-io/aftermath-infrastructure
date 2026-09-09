@@ -20,6 +20,7 @@ param portalImageTag string = 'bootstrap'
 param ingestionImageTag string = 'bootstrap'
 param deployApps bool = false
 param portalCentralDomain string = ''
+param ingestionDomain string = ''
 param portalEnvironment object = {}
 @secure()
 param portalSecrets object = {}
@@ -35,6 +36,9 @@ var redisName = '${prefix}-${environment}-${take(suffix, 8)}'
 var resolvedPortalCentralDomain = empty(portalCentralDomain)
   ? '${prefix}-${environment}-portal.${containerEnvironment.outputs.defaultDomain}'
   : portalCentralDomain
+var resolvedIngestionDomain = empty(ingestionDomain)
+  ? '${prefix}-${environment}-ingestion.${containerEnvironment.outputs.defaultDomain}'
+  : ingestionDomain
 
 module observability './modules/observability.bicep' = {
   name: 'observability'
@@ -106,6 +110,7 @@ module apps './modules/apps.bicep' = if (deployApps) {
     portalImage: '${registry.outputs.loginServer}/portal:${portalImageTag}'
     ingestionImage: '${registry.outputs.loginServer}/ingestion:${ingestionImageTag}'
     portalCentralDomain: resolvedPortalCentralDomain
+    ingestionDomain: resolvedIngestionDomain
     portalEnvironment: portalEnvironment
     portalSecrets: portalSecrets
     ingestionEnvironment: ingestionEnvironment

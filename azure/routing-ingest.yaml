@@ -1,0 +1,12 @@
+customDomains:
+  - name: "ingest.getaftermath.dev"
+    certificateId: "/subscriptions/ede88bef-0cc9-4ec2-a1c7-ceca3835a55b/resourceGroups/rg-aftermath-prod/providers/Microsoft.App/managedEnvironments/aftermath-prod-env/certificates/getaftermath-wildcard"
+    bindingType: "SniEnabled"
+
+rules:
+  - description: "Route ingestion traffic"
+    routes:
+      - match:
+          prefix: "/"
+    targets:
+      - containerApp: "aftermath-prod-ingestion"

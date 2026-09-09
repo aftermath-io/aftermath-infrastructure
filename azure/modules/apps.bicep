@@ -11,6 +11,7 @@ param registryPassword string
 param portalImage string
 param ingestionImage string
 param portalCentralDomain string
+param ingestionDomain string
 param portalEnvironment object
 @secure()
 param portalSecrets object
@@ -138,6 +139,7 @@ var ingestionEnv = concat(
   ingestionApplicationEnv,
   ingestionApplicationSecretEnv,
   [
+    { name: 'APP_URL', value: 'https://${ingestionDomain}' }
     { name: 'KAFKA_TOPIC_EVENTS', value: 'aftermath-events' }
     { name: 'KAFKA_TOPIC_TRACES', value: 'aftermath-traces' }
   ]

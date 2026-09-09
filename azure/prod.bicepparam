@@ -19,6 +19,9 @@ param mysqlDatabase = 'aftermath'
 param portalImageTag = 'bootstrap'
 param ingestionImageTag = 'bootstrap'
 param deployApps = false
+// Public custom domains configured in the production Container Apps environment.
+param portalCentralDomain = 'app.getaftermath.dev'
+param ingestionDomain = 'ingest.getaftermath.dev'
 // Add non-secret application variables to the matching tracked JSON map.
 param portalEnvironment = loadJsonContent('./config/prod/portal.environment.json')
 param ingestionEnvironment = loadJsonContent('./config/prod/ingestion.environment.json')

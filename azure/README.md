@@ -191,7 +191,10 @@ production-safe logging. For example:
 
 The environment maps must not contain names already managed by the template:
 `APP_ENV`, `APP_DEBUG`, `APP_KEY`, `APP_URL`, `CENTRAL_DOMAINS`,
-`DB_*`, `REDIS_*`, or `KAFKA_*`.
+`DB_*`, `REDIS_*`, or `KAFKA_*`. Production sets `APP_URL` to
+`https://app.getaftermath.dev` for Portal and
+`https://ingest.getaftermath.dev` for Ingestion. It also sets Portal
+`CENTRAL_DOMAINS` to `app.getaftermath.dev`.
 
 To add a secret, create ignored local maps from the examples and add its name
 and value to the relevant file:
@@ -222,14 +225,17 @@ az deployment group create \
                deployApps=true \
                portalImageTag="$PORTAL_IMAGE_TAG" \
                ingestionImageTag="$INGESTION_IMAGE_TAG" \
-               portalSecrets=@azure/config/prod/portal.secrets.json \
-               ingestionSecrets=@azure/config/prod/ingestion.secrets.json
+               portalSecrets="$(<config/prod/portal.secrets.json)" \
+               ingestionSecrets="$(<config/prod/ingestion.secrets.json)"
 ```
 
 Removing an entry from a map removes that application setting or secret at the
 next deployment; changing an entry creates updated Container Apps revisions.
 Do not place secret values in `prod.bicepparam` or commit them to this
-repository.
+repository. Do not use `portalSecrets=@file` or `ingestionSecrets=@file`:
+with a Bicep parameter file, Azure CLI treats that value as a string rather
+than loading the JSON object. The quoted command substitutions above provide
+the required JSON object without echoing its contents.
 
 ## 4. Run migrations
 
@@ -247,19 +253,48 @@ az containerapp job start \
 ```
 
 `tenants:migrate` applies migrations from `database/migrations/tenant` to
-every existing tenant database. The Portal receives its generated Container
-App hostname as `CENTRAL_DOMAINS` by default; provide `portalCentralDomain` at
-deployment time when a custom central domain is used.
+every existing tenant database. Production uses `app.getaftermath.dev` as the
+Portal `CENTRAL_DOMAINS` value and `ingest.getaftermath.dev` as Ingestion's
+`APP_URL`. Other environments receive generated Container App hostnames unless
+`portalCentralDomain` and `ingestionDomain` are supplied at deployment time.
 
 ## Normal CI/CD afterwards
 
-For later releases you do not need the bootstrap flow again. The application pipeline can:
+The Portal and Ingestion repositories each provide a `Deploy production`
+workflow. Pushing a Git tag builds an image tagged with the immutable commit
+SHA, pushes it directly to ACR, and deploys only the workload owned by that
+repository. This avoids ACR Tasks (which the subscription does not allow) and
+prevents an Ingestion release from changing the Portal image, or vice versa.
+The Portal workflow also updates its two consumers and both migration jobs,
+which use the Portal image.
 
-1. Build `portal:<git-sha>` or `ingestion:<git-sha>`.
-2. Push it to ACR.
-3. Run `az deployment group create` with `deployApps=true` and the new image tag(s), or simply update the affected Container App image.
-4. Run the central and tenant migration jobs, in that order, when the Portal
-   image changes.
+For both `Dakoni4400/aftermath` and `Dakoni4400/aftermath-ingestion-api`,
+configure these **repository variables**:
+
+| Variable | Value |
+| --- | --- |
+| `AZURE_CLIENT_ID` | Client ID of the deployment service principal or user-assigned managed identity |
+| `AZURE_TENANT_ID` | Azure tenant ID |
+| `AZURE_SUBSCRIPTION_ID` | Azure subscription ID |
+| `AZURE_RESOURCE_GROUP` | `rg-aftermath-prod` (optional; this is the workflow default) |
+| `AZURE_ACR_NAME` | `aftermathprod4eugh6` (optional; this is the workflow default) |
+
+Create a federated identity credential on the deployment identity for each
+repository, scoped to tag refs. Grant it **AcrPush** on the registry and
+**Contributor** on `rg-aftermath-prod`. GitHub's `production` environment is
+used by both workflows, so add required reviewers there if releases need an
+approval gate.
+
+Release an application by pushing its tag:
+
+```bash
+git tag v1.2.3
+git push origin v1.2.3
+```
+
+After a Portal release containing migrations, start the central migration job
+and wait for it to succeed, then start the tenant migration job. The workflow
+updates their image definitions but does not run migrations automatically.
 
 ## MVP hardening deliberately postponed
 
