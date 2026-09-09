@@ -27,5 +27,6 @@
   "SESSION_ENCRYPT": "false",
   "SESSION_LIFETIME": "120",
   "SESSION_PATH": "/",
-  "MYSQL_ATTR_SSL_CA": "/etc/ssl/certs/ca-certificates.crt"
+  "MYSQL_ATTR_SSL_CA": "/etc/ssl/certs/ca-certificates.crt",
+  "ASSET_HELPER_TENANCY": "false"
 }
