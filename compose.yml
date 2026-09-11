@@ -8,6 +8,12 @@ x-php-service: &php-service
       WWWGROUP: "${WWWGROUP:-20}"
       PHP_EXTENSIONS: "rdkafka"
   image: aftermath/php83
+  # A config cache built on the host embeds host-only absolute paths.
+  entrypoint:
+    - /bin/bash
+    - -c
+    - rm -f /var/www/html/bootstrap/cache/config.php && exec /usr/local/bin/start-container "$@"
+    - --
   networks:
     - aftermath
 
@@ -91,6 +97,10 @@ services:
       KAFKA_BROKERS: kafka:29092
       KAFKA_TOPIC_EVENTS: aftermath-events
       KAFKA_TOPIC_TRACES: aftermath-traces
+      # Keep Compose-provided Kafka settings when Artisan launches PHP's server.
+      SUPERVISOR_PHP_COMMAND: >-
+        /usr/bin/php -d variables_order=EGPCS /var/www/html/artisan serve
+        --host=0.0.0.0 --port=80 --no-reload
     volumes:
       - ./ingestion:/var/www/html
     networks:

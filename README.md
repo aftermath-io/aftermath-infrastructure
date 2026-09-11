@@ -44,6 +44,11 @@ read the same `portal/.env`; recreate `event_consumer` and `trace_consumer`
 after changing worker-relevant values. Keep secrets out of the infrastructure
 repository's tracked `.env` file.
 
+Do not share Laravel's `bootstrap/cache/config.php` between host PHP and the
+containers: it can embed absolute host paths. The local Compose entrypoint
+removes this cache before each application or worker starts, so Laravel rebuilds
+it with container paths.
+
 ## Prerequisites
 
 - Docker Desktop with Docker Compose
